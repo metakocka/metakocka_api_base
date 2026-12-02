@@ -17,6 +17,7 @@ Status options:
 ### 1. Update Abandoned Cart
 * If 'external_id' is present or 'external_id_list' contains only one element Abandoned cart update will occur.
 * Field 'status' can be null, in that case status will not be updated.
+* 'metadata' replaces current metadata on the abandoned cart.
 ```json
 {
     "company_id": "{company_id}",
@@ -56,6 +57,12 @@ Status options:
             "price": "100",
             "tax_factor": 0.22
         }
+    ],
+    "metadata":[
+      {
+        "key":"MetaDataKey1",
+        "value_string":"MetaDataValue1"
+      }
     ]
 }
 
