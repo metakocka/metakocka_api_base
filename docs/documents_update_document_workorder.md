@@ -100,6 +100,33 @@ Notes :
 }
 ``` 
 
+### Example – add a new product plan with material and work plans from a BOM
+
+**URL** https://main.metakocka.si/rest/eshop/v1/update_document_workorder
+
+Add a new `product_plan` row to `product_list` and set `add_bom` to `true` on that row. The API uses the product's bill of materials (BOM) to create the material and work plans for the new row.
+
+In this example, all generated material rows use warehouse `WHNaslov`. The API assigns the logged-in API user to the work rows because the request omits `performer_name_list`. See the [warehouse and performer defaults](documents_put_document_workorder.md#example--create-a-workorder-with-material-and-work-plans-from-a-bom).
+
+```json
+{
+   "secret_key": "YOUR_SECRET_KEY",
+   "company_id": "16",
+   "mk_id": "1600634328",
+   "product_list": [
+      {
+         "mk_id": -1,
+         "type": "product_plan",
+         "product_mk_id": "1600314633",
+         "amount_plan": "2",
+         "when": "2026-07-14+02:00",
+         "warehouse_code": "WHNaslov",
+         "add_bom": true
+      }
+   ]
+}
+```
+
 ### Example : add work realization on product realization
 **URL** : https://main.metakocka.si/rest/eshop/v1/update_document_workorder
 

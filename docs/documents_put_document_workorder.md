@@ -75,6 +75,49 @@
 **Notes**
 * `sales_order_list` also supports `buyer_order` (customer order number) as an alternative to `count_code`. If both parameters are provided, they must identify the same sales order.
 
+### Example – create a workorder with material and work plans from a BOM
+
+Set `add_bom` to `true` on each applicable item in `create_product_plan_list`. Identify a product that has a bill of materials (BOM) using `product_code` or `product_mk_id`. The API creates planned material and work rows from that BOM.
+
+For each material row, the API uses the first available warehouse in this order.
+
+1. The `warehouse_code` supplied on the product plan item. This overrides the warehouse for all material rows generated for that item.
+2. The warehouse configured on the BOM component.
+3. The default warehouse of the API user.
+4. The company's main warehouse.
+
+Use `performer_name_list` on the product plan item to assign performers to the generated work rows. If the list is omitted or empty, the API assigns the API user.
+
+```json
+{
+   "secret_key": "YOUR_SECRET_KEY",
+   "company_id": "16",
+   "doc_date": "2026-07-14+02:00",
+   "start_date": "2026-07-14+02:00",
+   "partner": {
+      "business_entity": "true",
+      "taxpayer": "true",
+      "tax_id_number": "SI10040073",
+      "customer": "API partner",
+      "street": "Slovenska cesta 100",
+      "post_number": "1000",
+      "place": "Ljubljana",
+      "country": "Slovenia"
+   },
+   "create_product_plan_list": [
+      {
+         "product_code": "BOM-001",
+         "amount_plan": "2",
+         "when": "2026-07-14+02:00",
+         "add_bom": true,
+         "performer_name_list": [
+            { "email": "worker@example.com" }
+         ]
+      }
+   ]
+}
+```
+
 ### Example : create product, material plan and material realization
 ```javascript
 {  
