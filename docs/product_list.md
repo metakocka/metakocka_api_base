@@ -193,8 +193,9 @@ Respond :
                "tax":"EX4",
                "tax_desc":"22",
                "price_with_tax":"20",
-               "tax_factor":"0.22",
-	       "lowest_price_30_days": "6"
+               "tax_factor":"0.22", 
+                "lowest_price_30_days": "6",
+                "lowest_price_30_days_date": "2026-09-10"
             },
 	    "title": "cenik4",
 	    "currency_code": "EUR"
