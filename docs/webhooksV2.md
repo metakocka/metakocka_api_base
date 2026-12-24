@@ -8,7 +8,7 @@ When a sales order changes in MetaKocka, MK sends a POST request with the whole 
 * Supported documents: `sales_order` and `warehouse_stock` (more document types will follow).
 
 # 2. Setup
-Go to Dodatne nastavitve → API → **WebHooks V2**. You can add more than one endpoint. Each endpoint has:
+Go to Additional settings → API → **WebHooks V2**. You can add more than one endpoint. Each endpoint has:
 * **URL**: the endpoint for the POST call.
 * **Enabled**: turns sending on or off.
 * **Document types**: `sales_order` (Sales order) and/or `warehouse_stock` (Stock). Stock events can be frequent, so select them only if you need them.
@@ -168,7 +168,7 @@ If you want to restrict access to your endpoint by IP, ask MetaKocka support for
 
 # 8. Tutorial: test with webhook.site
 1. Open https://webhook.site/ and copy "Your unique URL".
-2. In MetaKocka, open Dodatne nastavitve → API → WebHooks V2, add a new endpoint with this URL, select `sales_order`, generate a client secret and enable it.
+2. In MetaKocka, open Additional settings → API → WebHooks V2, add a new endpoint with this URL, select `sales_order`, generate a client secret and enable it.
 3. Create or change a sales order in MetaKocka and save it.
 4. Check webhook.site for the request: look at the headers and the body.
 5. Check the log in MetaKocka under WebHooks V2 - Zahtevki.
