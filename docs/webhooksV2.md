@@ -1,17 +1,27 @@
 # WebHooks V2
 
 # 1. Concept
-When a sales order changes in MetaKocka, MK sends a POST request with the whole document to your endpoint. The document has the same JSON as the REST `get_document` call (see [get_document sales_order](documents_get_document_sales_order.md)). You no longer need to poll for changes.
+When a sales order, stock or reservation changes in MetaKocka, MK sends a POST request to your endpoint. For sales
+orders the request contains the whole document, with the same JSON as the REST `get_document` call
+(see [get_document sales_order](documents_get_document_sales_order.md)); for stock and reservations it contains the
+current stock of the changed products (see chapter 3.1). You no longer need to poll for changes.
 
 * Requests are sent asynchronously, right after the change is saved in MK.
 * Each company has its own sending queue. Queued events survive an MK restart.
-* Supported documents: `sales_order` and `warehouse_stock` (more document types will follow).
+* Supported documents: `sales_order`, `warehouse_stock` and `warehouse_reservation` (more document types will follow).
 
 # 2. Setup
 Go to Additional settings → API → **WebHooks V2**. You can add more than one endpoint. Each endpoint has:
 * **URL**: the endpoint for the POST call.
 * **Enabled**: turns sending on or off.
-* **Document types**: `sales_order` (Sales order) and/or `warehouse_stock` (Stock). Stock events can be frequent, so select them only if you need them.
+* **Document types**: `sales_order` (Sales order), `warehouse_stock` (Stock) and/or `warehouse_reservation`
+  (Reservations). Stock and reservation events can be frequent, so select them only if you need them.
+* **Sales order options** (only with `sales_order`): additional data in `data`, the same as the optional flags of
+  [get_document sales_order](documents_get_document_sales_order.md): `return_delivery_service_events`,
+  `return_delivery_stats`, `return_document_info`, `show_product_metadata`, `show_sum_credit`, `show_split_orders`,
+  `return_stickers_url`, `read_product_serial_from_linked_invoice`, `show_tracking_url`, `return_purchase_price`,
+  `return_associated_tracking_numbers`, `return_group_expedition`. Each endpoint has its own options, so two endpoints
+  can receive a different `data` for the same event. Options are not used for `sales_order.delete`.
 * **Client secret**: used to sign requests (see chapter 5). Use the "generate" button, or enter your own value.
 
 Every request, with its response, is logged under **WebHooks V2 - Zahtevki**.
@@ -22,30 +32,53 @@ Every request, with its response, is logged under **WebHooks V2 - Zahtevki**.
 | `sales_order.insert` | a new sales order is created |
 | `sales_order.update` | any change related to the sales order: status, payments, delivery events and tracking codes, buyer / recipient, products, linked documents (invoice, delivery note, ...), REST `update_document` |
 | `sales_order.delete` | a sales order is deleted |
-| `warehouse_stock.update` | stock or reservation of one or more products changed |
+| `warehouse_stock.update` | stock of one or more products changed                                                                                                                                                            |
+| `warehouse_reservation.update` | reserved amount of one or more products changed (only if the company uses reservations) |
 
 Notes:
 * **One event per order per save.** If one save changes the order several times (for example status and payment), you get one event.
 * **`data` is the current state.** The document is read when the request is sent, not when the change happens. Rapid changes can therefore show up as several events that carry the same, latest state.
-* **Order of delivery is not guaranteed.** Use `created_at` (the time of the change) to order events.
+* **Sales orders are sent first.** Waiting `sales_order.*` events are sent before waiting `warehouse_stock.update` and
+  `warehouse_reservation.update` events, even if the stock changed earlier.
+* **Order of delivery is not guaranteed.** Use `created_at` (the time of the change) to order events. If several stock
+  or reservation changes are combined into one event, `created_at` is the time of the last one (see chapter 3.1).
 * **Duplicates are possible** (for example after a retry or restart). Use the `X-MetaKocka-Id` header to deduplicate: it stays the same on every retry of the same event.
 
-## 3.1 warehouse_stock
-A `warehouse_stock.update` event is sent when the stock or the reserved amount of a product changes, for example:
+## 3.1 warehouse_stock and warehouse_reservation
+Both events have the same `data` (see the example below). They differ in what triggers them.
+
+`warehouse_stock.update` is sent when the stock of a product changes:
+
 * warehouse documents: acceptance note, delivery note (also one created from an invoice), transfer order, inventory, work order;
-* stock recalculation;
-* reservations (only if the company uses reservations): a sales order is created, changed, changes status, is shipped or deleted; transfer orders and work orders that reserve stock; a product changes between material and service.
+* stock recalculation.
+
+`warehouse_reservation.update` is sent when the reserved amount of a product changes (only if the company uses
+reservations):
+
+* a sales order is created, changed, changes status, is shipped or deleted;
+* invoices / delivery notes created from sales orders;
+* transfer orders and work orders that reserve stock;
+* a product changes between material and service, or two products are merged.
 
 Notes:
-* **One event per save.** All products changed in one save are sent in one event, even if both stock and reservations changed.
-* **Current state.** `data` is read when the request is sent. It always contains the current stock, not the change.
-* **No delete event.** If a product's stock or reservation drops, you get `warehouse_stock.update` with the new amounts.
-* **Together with sales orders.** Saving a sales order can send both `sales_order.*` and `warehouse_stock.update`. Their order is not guaranteed (see chapter 3).
-* **Large recalculations.** A stock or reservation recalculation for many products can send many events (for example one per product). A recalculation of all products of the company without a product list does not send reservation events.
+* **Up to 100 products per event.** If more products change, they are split into several events, each with its own
+  `X-MetaKocka-Id`.
+* **Changes can be combined.** Changes from several saves that are still waiting to be sent can be combined into one
+  event of the same type. A product that changes several times before sending can be sent only once, with its current
+  state. Do not expect one event per save.
+* **Both events for one save.** Some actions change stock and reservations at the same time (for example shipping a
+  sales order). If you selected both types, the product is sent in both. The two events can contain different products,
+  because each type is combined separately.
+* **Current state.** `data` is read when the request is sent. It always contains the current stock and reservations, not the change.
+* **No delete event.** If a product's stock or reservation drops, you get an update event with the new amounts.
+* **Together with sales orders.** Saving a sales order can send `sales_order.*` and `warehouse_reservation.update`. The sales order is usually sent first, but the order is not guaranteed (see chapter 3).
+* **Large recalculations.** A stock or reservation recalculation for many products can send many events, each with up to
+  100 products. A reservation recalculation of all products of the company without a product list does not send events.
+* **Which one to select.** For free stock (`free_amount`), which depends on both stock and reservations, select both types.
 
-<!-- 4. Request: add at the end of the chapter -->
-### warehouse_stock.update
-`data` has the same format as the REST call [warehouse_stock](warehouse_stock.md), limited to the changed products.
+### warehouse_stock.update and warehouse_reservation.update
+`data` has the same format for both events: the REST call [warehouse_stock](warehouse_stock.md), limited to the changed
+products. The example shows `warehouse_stock.update`; `warehouse_reservation.update` differs only in `type`.
 
 ``` javascript
 {
@@ -141,7 +174,7 @@ On delete, `data` contains only the order identification:
 # 5. Headers and signature
 | Header | Value |
 |---|---|
-| `X-MetaKocka-Event` | event name, for example `sales_order.update` |
+| `X-MetaKocka-Event` | event name, for example `sales_order.update`, `warehouse_stock.update`, `warehouse_reservation.update` |
 | `X-MetaKocka-Id` | unique event id (UUID), the same on every retry |
 | `X-Webhook-Timestamp` | unix time in seconds, when this attempt was sent |
 | `X-Webhook-Signature` | HMAC-SHA256 signature, hex encoded (lowercase) |
